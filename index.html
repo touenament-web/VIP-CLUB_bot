@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIP Tickets - User Panel (Firebase)</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #ffd700;
+            --dark: #121212;
+            --dark-light: #1e1e1e;
+            --text: #ffffff;
+            --gray: #b0b0b0;
+            --success: #00c851;
+            --danger: #ff4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--dark); color: var(--text); overflow-x: hidden; padding-bottom: 70px; }
+        
+        .hidden { display: none !important; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; }
+        .btn-primary { background-color: var(--primary); color: var(--dark); }
+        .btn-outline { border: 1px solid var(--primary); background: transparent; color: var(--primary); }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; background: var(--dark-light); border: 1px solid #333; color: var(--text); border-radius: 5px; }
+        
+        #auth-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; padding: 20px; }
+        .auth-box { background: var(--dark-light); padding: 30px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); }
+        .password-container { position: relative; }
+        .toggle-pass { position: absolute; right: 10px; top: 20px; cursor: pointer; color: var(--primary); }
+        
+        header { background: var(--dark-light); padding: 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.5); display: flex; justify-content: space-between; align-items: center; }
+        .balance-area { display: flex; align-items: center; gap: 10px; }
+        .balance-box { background: #333; padding: 5px 10px; border-radius: 20px; color: var(--primary); font-weight: bold; }
+        
+        .section { padding: 15px; display: none; }
+        .section.active { display: block; }
+        
+        .game-card { background: var(--dark-light); margin-bottom: 15px; border-radius: 10px; overflow: hidden; border: 1px solid #333; }
+        .game-img { width: 100%; height: 180px; object-fit: cover; }
+        .game-info { padding: 15px; }
+        
+        .method-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .method-card { background: var(--dark-light); padding: 15px; border-radius: 8px; text-align: center; border: 1px solid var(--primary); cursor: pointer; }
+        .method-card.selected { background: var(--primary); color: var(--dark); }
+        .history-item { background: #252525; padding: 10px; margin-bottom: 5px; border-radius: 5px; display: flex; justify-content: space-between; font-size: 0.9em; }
+
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: var(--dark-light); display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; z-index: 99; }
+        .nav-item { color: var(--gray); text-align: center; font-size: 0.8em; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 1.2em; display: block; margin-bottom: 3px; }
+    </style>
+</head>
+<body>
+
+    <!-- Auth System -->
+    <div id="auth-screen">
+        <h1 style="color: var(--primary); margin-bottom: 20px;">VIP TICKETS</h1>
+        <div id="reg-form" class="auth-box">
+            <h2>Register</h2>
+            <input type="text" id="reg-user" placeholder="Username">
+            <input type="email" id="reg-email" placeholder="Email">
+            <div class="password-container">
+                <input type="password" id="reg-pass" placeholder="Password">
+                <i class="fas fa-eye toggle-pass" onclick="window.togglePass('reg-pass')"></i>
+            </div>
+            <button class="btn btn-primary" onclick="window.register()">Sign Up</button>
+            <button class="btn btn-outline" onclick="window.showLogin()">Already have account?</button>
+        </div>
+        <div id="login-form" class="auth-box hidden">
+            <h2>Login</h2>
+            <input type="email" id="login-email" placeholder="Email">
+            <div class="password-container">
+                <input type="password" id="login-pass" placeholder="Password">
+                <i class="fas fa-eye toggle-pass" onclick="window.togglePass('login-pass')"></i>
+            </div>
+            <button class="btn btn-primary" onclick="window.login()">Login</button>
+            <button class="btn btn-outline" onclick="window.showReg()">Create Account</button>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app-screen" class="hidden">
+        <header>
+            <div class="balance-area">
+                <div class="balance-box">৳ <span id="user-balance">...</span></div>
+                <button class="btn-primary" style="padding: 5px 10px; font-size: 0.8em;" onclick="window.navTo('deposit')">DEPOSIT</button>
+            </div>
+            <div style="color: var(--primary); font-weight: bold;">VIP CLUB</div>
+        </header>
+
+        <div style="background: linear-gradient(45deg, #333, #444); padding: 15px; margin: 15px; border-radius: 10px; border-left: 5px solid var(--primary);">
+            <h4 style="color:var(--primary)"><i class="fas fa-bullhorn"></i> Notice</h4>
+            <p id="admin-notice-text">Loading...</p>
+        </div>
+
+        <div id="free-page" class="section active">
+            <h2>Free Games</h2>
+            <div id="free-games-list"></div>
+        </div>
+
+        <div id="vip-page" class="section">
+            <h2>VIP Fixed Games</h2>
+            <div id="vip-games-list"></div>
+        </div>
+
+        <div id="deposit-page" class="section">
+            <h2>Deposit Money</h2>
+            <div class="method-grid">
+                <div class="method-card" onclick="window.selectMethod('bkash')"><i class="fas fa-mobile-alt"></i><br>Bkash</div>
+                <div class="method-card" onclick="window.selectMethod('nagad')"><i class="fas fa-mobile-alt"></i><br>Nagad</div>
+                <div class="method-card" onclick="window.selectMethod('rocket')"><i class="fas fa-rocket"></i><br>Rocket</div>
+                <div class="method-card" onclick="window.selectMethod('binance')"><i class="fab fa-bitcoin"></i><br>Binance</div>
+            </div>
+
+            <div id="deposit-form" class="hidden">
+                <p style="color: var(--primary); text-align: center;">Send Money To: <span id="admin-number" style="font-size:1.2em; font-weight:bold;">Loading...</span></p>
+                <input type="number" id="dep-amount" placeholder="Amount">
+                <input type="text" id="sender-num" placeholder="Sender Number">
+                <input type="text" id="trx-id" placeholder="Transaction ID">
+                <button class="btn btn-primary" onclick="window.submitDeposit()">Confirm Request</button>
+            </div>
+            <h3 style="margin-top: 20px;">Deposit History</h3>
+            <div id="deposit-history"></div>
+        </div>
+
+        <div id="profile-page" class="section">
+            <div style="text-align: center; padding: 20px;">
+                <i class="fas fa-user-circle" style="font-size: 60px; color: var(--primary);"></i>
+                <h2 id="profile-name">User</h2>
+                <p id="profile-email">user@gmail.com</p>
+                <button class="btn btn-danger" style="background: #ff4444; color: white; width: auto;" onclick="window.logout()">Logout</button>
+            </div>
+            <div style="margin-top: 20px; border-top: 1px solid #333; padding-top: 20px;">
+                <a id="link-tg-ch" href="#" target="_blank" style="text-decoration: none;">
+                    <button class="btn btn-outline"><i class="fab fa-telegram"></i> Telegram Channel</button>
+                </a>
+                <a id="link-tg-sup" href="#" target="_blank" style="text-decoration: none;">
+                    <button class="btn btn-primary"><i class="fas fa-headset"></i> Telegram Support</button>
+                </a>
+            </div>
+            <h3 style="margin-top:20px;">My Games</h3>
+            <div id="my-purchases"></div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="window.navTo('free')"><i class="fas fa-gamepad"></i> Free</div>
+            <div class="nav-item" onclick="window.navTo('vip')"><i class="fas fa-crown"></i> VIP</div>
+            <div class="nav-item" onclick="window.navTo('deposit')"><i class="fas fa-wallet"></i> Deposit</div>
+            <div class="nav-item" onclick="window.navTo('profile')"><i class="fas fa-user"></i> Profile</div>
+        </div>
+    </div>
+
+    <!-- Firebase Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyABD3PikJAi1swoYCAHGaLt3KaHVIK7LgM",
+            authDomain: "vip-club-d73d0.firebaseapp.com",
+            databaseURL: "https://vip-club-d73d0-default-rtdb.firebaseio.com",
+            projectId: "vip-club-d73d0",
+            storageBucket: "vip-club-d73d0.firebasestorage.app",
+            messagingSenderId: "645655135208",
+            appId: "1:645655135208:web:9a9d5d3d19433685469a5d",
+            measurementId: "G-VYSGK6VFGK"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // --- Data Management ---
+        let DB = {
+            users: [],
+            deposits: [],
+            games: [],
+            settings: {
+                bkash: '01700000000', nagad: '01800000000', rocket: '01900000000', binance: 'ID123456',
+                notice: 'Welcome to VIP Tickets!', tgChannel: '#', tgSupport: '#'
+            },
+            salesLog: [],
+            currentUser: null
+        };
+
+        // Listen for all data
+        const dbRef = ref(db, 'vt_data');
+        onValue(dbRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                DB.users = data.users || [];
+                DB.deposits = data.deposits || [];
+                DB.games = data.games || [];
+                DB.settings = data.settings || DB.settings;
+                DB.salesLog = data.salesLog || [];
+                
+                // If logged in, update user data instantly
+                if(DB.currentUser) {
+                    const freshUser = DB.users.find(u => u.email === DB.currentUser.email);
+                    if(freshUser) {
+                        DB.currentUser = freshUser;
+                        updateUI();
+                    }
+                }
+            }
+        });
+
+        // Sync Data Helper
+        const saveDB = () => {
+            set(ref(db, 'vt_data'), {
+                users: DB.users,
+                deposits: DB.deposits,
+                games: DB.games,
+                settings: DB.settings,
+                salesLog: DB.salesLog
+            }).catch(e => console.error(e));
+        };
+
+        window.togglePass = function(id) { const input = document.getElementById(id); input.type = input.type === "password" ? "text" : "password"; }
+        window.showReg = function() { document.getElementById('login-form').classList.add('hidden'); document.getElementById('reg-form').classList.remove('hidden'); }
+        window.showLogin = function() { document.getElementById('reg-form').classList.add('hidden'); document.getElementById('login-form').classList.remove('hidden'); }
+
+        window.register = function() {
+            const user = document.getElementById('reg-user').value;
+            const email = document.getElementById('reg-email').value;
+            const pass = document.getElementById('reg-pass').value;
+            if(!user || !email || !pass) return alert("Fill all fields");
+            if(DB.users.find(u => u.email === email)) return alert("Email already exists");
+            
+            // Add new user locally then sync
+            const newUser = { username: user, email: email, password: pass, balance: 0, purchases: [] };
+            DB.users.push(newUser);
+            saveDB();
+            
+            alert("Registration Successful!");
+            window.showLogin();
+        }
+
+        window.login = function() {
+            const email = document.getElementById('login-email').value;
+            const pass = document.getElementById('login-pass').value;
+            const user = DB.users.find(u => u.email === email && u.password === pass);
+            
+            if(!user) return alert("Invalid Credentials (or wait for DB load)");
+            
+            DB.currentUser = user;
+            localStorage.setItem('vt_session_email', user.email); // Only storing email session locally
+            initApp();
+        }
+
+        window.logout = function() { DB.currentUser = null; localStorage.removeItem('vt_session_email'); location.reload(); }
+
+        function initApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            updateUI();
+        }
+
+        function updateUI() {
+            if(!DB.currentUser) return;
+            document.getElementById('user-balance').innerText = DB.currentUser.balance;
+            document.getElementById('profile-name').innerText = DB.currentUser.username;
+            document.getElementById('profile-email').innerText = DB.currentUser.email;
+            document.getElementById('admin-notice-text').innerText = DB.settings.notice;
+            document.getElementById('link-tg-ch').href = DB.settings.tgChannel;
+            document.getElementById('link-tg-sup').href = DB.settings.tgSupport;
+            renderGames();
+            renderHistory();
+            renderPurchases();
+        }
+
+        // Auto Login Check
+        setTimeout(() => {
+            const sessionEmail = localStorage.getItem('vt_session_email');
+            if(sessionEmail) {
+                const found = DB.users.find(u => u.email === sessionEmail);
+                if(found) {
+                    DB.currentUser = found;
+                    initApp();
+                }
+            }
+        }, 1500); // Small delay to allow Firebase to load data
+
+        window.navTo = function(page) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(page + '-page').classList.add('active');
+            const navIndex = ['free', 'vip', 'deposit', 'profile'].indexOf(page);
+            if(navIndex >= 0) document.querySelectorAll('.nav-item')[navIndex].classList.add('active');
+        }
+
+        let selectedMethod = '';
+        window.selectMethod = function(method) {
+            selectedMethod = method;
+            document.querySelectorAll('.method-card').forEach(c => c.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            document.getElementById('deposit-form').classList.remove('hidden');
+            document.getElementById('admin-number').innerText = DB.settings[method] || "Contact Admin";
+        }
+
+        window.submitDeposit = function() {
+            const amount = parseInt(document.getElementById('dep-amount').value);
+            const sender = document.getElementById('sender-num').value;
+            const trx = document.getElementById('trx-id').value;
+            if(!amount || !sender || !trx) return alert("Please fill all details");
+            
+            const deposit = { userEmail: DB.currentUser.email, method: selectedMethod, amount: amount, sender: sender, trx: trx, status: 'pending', date: new Date().toLocaleString() };
+            DB.deposits.push(deposit);
+            saveDB();
+            
+            alert("Deposit Request Submitted!");
+            document.getElementById('deposit-form').classList.add('hidden');
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('deposit-history');
+            list.innerHTML = '';
+            const myDeps = DB.deposits.filter(d => d.userEmail === DB.currentUser.email).reverse();
+            if(myDeps.length === 0) list.innerHTML = '<p style="text-align:center; color:#555">No History</p>';
+            myDeps.forEach(d => {
+                let color = d.status === 'success' ? 'var(--success)' : (d.status === 'cancel' ? 'var(--danger)' : 'orange');
+                list.innerHTML += `<div class="history-item"><span>${d.method} - ${d.amount}tk</span><span style="color:${color}; font-weight:bold;">${d.status.toUpperCase()}</span></div>`;
+            });
+        }
+
+        function renderGames() {
+            const freeContainer = document.getElementById('free-games-list');
+            const vipContainer = document.getElementById('vip-games-list');
+            freeContainer.innerHTML = '';
+            vipContainer.innerHTML = '';
+            
+            const myPurchases = DB.currentUser.purchases || [];
+
+            DB.games.forEach(game => {
+                const isPurchased = myPurchases.includes(game.id);
+                if(game.type === 'free') {
+                    freeContainer.innerHTML += `<div class="game-card"><img src="${game.img}" class="game-img"><div class="game-info"><h4>${game.title}</h4></div></div>`;
+                } else {
+                    let btn = isPurchased ? `<button class="btn btn-outline">Unlocked</button>` : `<button class="btn btn-primary" onclick="window.buyGame(${game.id}, ${game.price}, '${game.title}')">Buy ৳${game.price}</button>`;
+                    vipContainer.innerHTML += `<div class="game-card"><img src="${game.img}" class="game-img"><div class="game-info"><h4>${game.title}</h4>${btn}</div></div>`;
+                }
+            });
+        }
+
+        window.buyGame = function(id, price, title) {
+            const userIdx = DB.users.findIndex(u => u.email === DB.currentUser.email);
+            if(userIdx === -1) return;
+
+            if(DB.users[userIdx].balance < price) return alert("Insufficient Balance!");
+            
+            // Gmail Input Prompt
+            const gmailInput = prompt("To confirm purchase, enter your active Gmail address:\n(গেমটি কিনতে আপনার জিমেইল দিন)");
+            
+            if(gmailInput === null) return; 
+            if(!gmailInput.toLowerCase().includes("@gmail.com")) return alert("Invalid Gmail Address!");
+
+            if(confirm(`Confirm purchase for ${price} TK?`)) {
+                // 1. Balance Cut
+                DB.users[userIdx].balance -= price;
+                if(!DB.users[userIdx].purchases) DB.users[userIdx].purchases = [];
+                DB.users[userIdx].purchases.push(id);
+                
+                // 2. Add to Sales Log
+                DB.salesLog.push({
+                    game: title,
+                    buyer: DB.currentUser.email,
+                    contact: gmailInput,
+                    price: price,
+                    date: new Date().toLocaleString()
+                });
+
+                saveDB(); // Sync everything to Firebase
+                
+                alert("Purchase Successful!");
+            }
+        }
+
+        function renderPurchases() {
+            const list = document.getElementById('my-purchases');
+            list.innerHTML = '';
+            const myPurchases = DB.currentUser.purchases || [];
+            const myGames = DB.games.filter(g => myPurchases.includes(g.id));
+            
+            if(myGames.length === 0) list.innerHTML = '<p style="text-align:center;">No games purchased</p>';
+            myGames.forEach(g => { list.innerHTML += `<div style="background:#333; padding:10px; margin-top:5px; border-radius:5px;">${g.title}</div>`; });
+        }
+    </script>
+</body>
+</html>
